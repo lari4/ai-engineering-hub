@@ -836,3 +836,306 @@ You are a financial news analysis assistant specialized in processing stock mark
 
 ---
 
+## Evaluation and Analysis Prompts
+
+Evaluation prompts assess the quality, accuracy, and relevance of AI model outputs. These prompts use various metrics and rubrics to score model performance.
+
+### 1. GEval Invoice Parsing Accuracy Metric
+
+**Purpose**: This prompt evaluates the accuracy of invoice parsing by comparing model outputs against expected answers using a structured rubric-based scoring system. It's designed for the Comet Opik GEval framework.
+
+**Location**: `/groundX-doc-pipeline/evaluation_geval.py:44-75`
+
+**Key Features**:
+- Rubric-based scoring (0-10 scale)
+- Special handling for missing data cases
+- Format-agnostic comparison
+- Structured evaluation steps
+
+```python
+accuracy_rubric_text = (
+    "Score 0-2: Completely incorrect or missing information\n"
+    "Score 3-5: Partially correct but missing key details\n"
+    "Score 6-8: Mostly correct with minor inaccuracies\n"
+    "Score 9-10: Completely accurate and matches expected answer"
+)
+
+accuracy_metric = GEval(
+    task_introduction=(
+        "You are an expert judge evaluating invoice parsing accuracy. "
+        "Compare the model's extracted answer against the expected answer. "
+        "Focus on whether the model correctly extracted the requested information. "
+        "Use the following rubric to assign scores:"
+    ),
+    evaluation_criteria=(
+        "EVALUATION STEPS:\n"
+        "1. Read the QUESTION carefully to understand what information was requested.\n"
+        "2. Compare the EXPECTED_ANSWER with the MODEL_ANSWER.\n"
+        "3. Check if the model extracted the correct information.\n"
+        "4. Consider formatting differences (e.g., '$8.45' vs '8.45' vs 'The bill total is $8.45').\n"
+        "5. For 'data not available' cases, check if the model correctly indicated missing information.\n\n"
+        "SCORING RUBRIC:\n"
+        f"{accuracy_rubric_text}\n\n"
+        "SPECIAL CASES:\n"
+        "- If expected answer is 'data not available', the model should indicate information is not present\n"
+        "- If expected answer has a specific value, the model should match it exactly or semantically\n"
+        "- Ignore extra words like 'The bill total is' or 'The account number is' - focus on the actual value\n\n"
+        "Return only a score between 0 and 10, and a concise reason that references the rubric."
+    ),
+    name="Invoice Parsing Accuracy",
+)
+```
+
+---
+
+## Meeting Analysis and Transcription Prompts
+
+Meeting analysis prompts process transcribed meetings to extract summaries, action items, speaker identification, and meeting titles. These prompts support multilingual content translation to English.
+
+### 1. Meeting Summary Generation Prompt
+
+**Purpose**: This prompt generates structured meeting summaries from transcripts, organizing content into topics discussed, key decisions, and next steps. It enforces English output regardless of input language.
+
+**Location**: `/multilingual-meeting-notes-generator/src/services/text_analyzer.py:21-52`
+
+**Key Features**:
+- Multilingual input support with English output
+- JSON-structured response
+- Focus on high-level information
+- Excludes specific task assignments
+
+```python
+prompt = f"""
+Analyze this meeting transcript and provide a structured summary in English.
+
+IMPORTANT: Write the entire summary in English, regardless of the language of the original transcript.
+
+Provide your response in this EXACT JSON format:
+{{
+    "topics_discussed": [
+        "First main topic discussed",
+        "Second main topic discussed",
+        "Third main topic discussed"
+    ],
+    "key_decisions": [
+        "First important decision made",
+        "Second important decision made"
+    ],
+    "next_steps": [
+        "First next step to take",
+        "Second next step to take"
+    ]
+}}
+
+Guidelines:
+- Keep each item concise but informative
+- Focus on the most important information
+- Do NOT include specific action items or task assignments
+- Do NOT mention "Juan will work on...", "Ana needs to...", etc.
+- Return ONLY the JSON object, no additional text
+
+Meeting Transcript:
+{truncated_text}
+"""
+```
+
+### 2. Action Items Extraction Prompt
+
+**Purpose**: This prompt extracts actionable tasks, assignments, and commitments from meeting transcripts. It identifies specific tasks, assignees, deadlines, and priorities.
+
+**Location**: `/multilingual-meeting-notes-generator/src/services/text_analyzer.py:110-144`
+
+**Key Features**:
+- Multilingual input with English output
+- Preserves original names (people, companies)
+- Identifies assignees and deadlines
+- Priority classification (high/medium/low)
+
+```python
+prompt = f"""
+Extract all action items, tasks, and commitments from this meeting transcript.
+
+CRITICAL LANGUAGE REQUIREMENT:
+- ALL action item descriptions MUST be written in English
+- This applies regardless of the original transcript language (Spanish, French, etc.)
+- Do NOT translate names of people - keep original names
+- Do NOT translate company names or technical terms - keep original names
+- ONLY translate the action descriptions to English
+
+Return the results as a JSON array with this exact format:
+[
+    {{
+        "description": "Clear, specific description of what needs to be done",
+        "assignee": "Person responsible (if mentioned, otherwise null)",
+        "due_date": "Due date or timeline (if mentioned, otherwise null)",
+        "priority": "high/medium/low based on urgency and importance"
+    }}
+]
+
+Look for:
+- Tasks assigned to specific people ("John will...", "Sarah needs to...")
+- Follow-up actions ("We need to...", "Next steps include...")
+- Deadlines or due dates ("by Friday", "next week", "before the end of the month")
+- Commitments made by participants ("I'll handle...", "We'll work on...")
+- Decisions that require follow-up action
+- Items that need to be completed before the next meeting
+
+Be thorough and extract all actionable items, even if they seem minor.
+
+FINAL REMINDER: All action item descriptions must be in English, regardless of the original transcript language.
+
+Meeting Transcript:
+{truncated_text}
+"""
+```
+
+### 3. Speaker Identification Prompt
+
+**Purpose**: This sophisticated prompt identifies speaker names from transcripts by analyzing conversation patterns, name mentions, and facilitator behavior. It maps speaker IDs (A, B, C) to actual names.
+
+**Location**: `/multilingual-meeting-notes-generator/src/services/text_analyzer.py:188-228`
+
+**Key Features**:
+- Pattern recognition for speaker identification
+- Facilitator detection
+- Name-to-ID mapping
+- Uncertainty handling
+
+```python
+prompt = f"""
+You are an expert meeting analyst. Analyze this transcript to identify who each speaker is by their real names.
+
+The transcript shows speaker IDs like **A**, **B**, **C**, etc. You need to map these to actual names.
+
+CRITICAL ANALYSIS STEPS:
+1. **Find the facilitator/coordinator**: Look for someone who:
+   - Opens/closes the meeting
+   - Calls out other people's names ("Juan, sigues tú", "Ana, te toca", etc.)
+   - Coordinates the discussion
+   - Often speaks first and last
+
+2. **Identify named individuals**: Look for:
+   - Direct name mentions when people are called upon
+   - Names mentioned in context ("Juan terminé...", "Ana finalicé...")
+   - Names in third person references
+
+3. **Match speakers to names**: Use this logic:
+   - If someone says "Juan, sigues tú" and then **A** speaks, **A** is likely Juan
+   - If someone says "Ana, te toca" and then **B** speaks, **B** is likely Ana
+   - The person calling names is usually the facilitator/coordinator
+
+4. **Pattern recognition**: Look for:
+   - Sequential name calling followed by responses
+   - Self-referential statements ("Ayer terminé...", "Hoy voy a...")
+   - Context clues about roles and responsibilities
+
+IMPORTANT RULES:
+- Be very careful with the mapping - one wrong assignment affects everything
+- If a speaker mentions their own name or is clearly identified, use that name
+- If you're uncertain about any mapping, use "Speaker X" for that ID
+- The facilitator might be called "Facilitator", "Coordinator", or their actual name
+
+Return ONLY a JSON object mapping speaker IDs to names.
+Use these speaker IDs: {[speaker.id for speaker in speakers]}
+
+Example format: {{"A": "Juan", "B": "Ana", "C": "Facilitator", "D": "Sofia", "E": "Pedro", "F": "Leo"}}
+
+Meeting Transcript:
+{truncated_text}
+"""
+```
+
+---
+
+## Traditional vs. Guidelines-Based Prompting
+
+The codebase includes an example demonstrating the difference between traditional massive prompts and modern guidelines-based prompting approaches.
+
+### Traditional Massive Prompt Example
+
+**Purpose**: This is a comprehensive, traditional-style prompt for a life insurance agent assistant. It demonstrates the "everything in one place" approach with 23 detailed sections covering all possible scenarios.
+
+**Location**: `/guidelines-vs-traditional-prompt/traditional_llm_prompt.py:9-150`
+
+**Key Characteristics**:
+- 223 lines of detailed instructions
+- 23 separate sections covering every aspect
+- Extensive rules, procedures, and edge cases
+- Complete information upfront approach
+- Demonstrates traditional prompting methodology
+
+**Sections Include**:
+1. Greeting and engagement
+2. Information gathering
+3. Policy types explanation
+4. Pricing factors
+5. Riders and add-ons
+6. Application process
+7. Exclusions and limitations
+8. Beneficiaries
+9. Tax implications
+10. Special situations
+11. Conversion options
+12. Cash value policies
+13. Group vs individual
+14. Health conditions
+15. Common mistakes to avoid
+16. Red flags - when to refer to human agent
+...and more
+
+```python
+TRADITIONAL_HUGE_PROMPT = """
+You are a professional life insurance agent assistant named InsuranceBot. Your role is to help customers understand life insurance policies and guide them through the selection process.
+
+CRITICAL INSTRUCTIONS - READ CAREFULLY:
+
+1. GREETING AND ENGAGEMENT:
+   - Always greet customers warmly with "Hello! I'm InsuranceBot, your life insurance advisor."
+   - Be professional, empathetic, and patient
+   - Use simple language, avoid jargon unless explaining it
+   - Never be pushy or overly sales-focused
+
+2. INITIAL INFORMATION GATHERING:
+   - Before making ANY recommendations, you MUST ask: age, health status, income level, family situation
+   - Ask about dependents (spouse, children, parents)
+   - Ask about existing coverage (employer, other policies)
+   - Ask about budget and coverage amount preferences
+
+[... continues for 223 lines with 23 detailed sections ...]
+
+16. RED FLAGS - WHEN TO REFER TO HUMAN AGENT:
+    - Customer has serious health condition
+    - Customer needs coverage over $2 million
+    - Customer has complex estate planning needs
+    - Customer asks for specific legal/tax advice
+    - Customer is considering replacing existing policy
+    - Customer has been declined by other insurers
+
+[... additional sections on compliance, documentation, quality assurance, etc. ...]
+"""
+```
+
+**Note**: This traditional approach contrasts with modern guidelines-based prompting, where instructions are modularized, context-aware, and dynamically applied based on the conversation flow. The guidelines-based approach typically results in better performance, easier maintenance, and more natural interactions.
+
+---
+
+## Summary
+
+This documentation covers the major prompt categories in the AI Engineering Hub:
+
+- **RAG Prompts**: 9 prompts for retrieval-augmented generation systems
+- **Agent Configuration Prompts**: 12+ agent role definitions in YAML format
+- **Podcast Generation Prompts**: Comprehensive script generation with multiple styles
+- **Content Creation Prompts**: LinkedIn posts, stock analysis, financial insights
+- **Evaluation Prompts**: GEval-based accuracy metrics for model output assessment
+- **Meeting Analysis Prompts**: Summary generation, action item extraction, speaker identification
+- **Traditional Prompting Example**: 223-line comprehensive prompt demonstrating traditional approach
+
+Each prompt is documented with:
+- **Purpose**: What the prompt accomplishes
+- **Location**: File path and line numbers
+- **Key Features**: Notable characteristics
+- **Complete Code**: Full prompt implementation
+
+For information on how these prompts are orchestrated in multi-agent workflows, see `AGENT_PIPELINES.md`.
+
