@@ -601,3 +601,238 @@ synthesis_task:
 
 ---
 
+## Podcast Generation Prompts
+
+Podcast generation prompts transform written content (documents, websites, text) into engaging conversational scripts between two speakers. These prompts support different podcast styles and durations.
+
+### 1. Podcast Script Generator - Main Prompt
+
+**Purpose**: This comprehensive prompt generates podcast scripts from documents with configurable styles (conversational, educational, interview, debate) and durations (5-20 minutes). It ensures natural dialogue flow and engaging content.
+
+**Location**: `/notebook-lm-clone/src/podcast/script_generator.py:157-188`
+
+**Key Features**:
+- Multiple podcast styles (conversational, educational, interview, debate)
+- Adjustable duration guidelines (5-20 minutes)
+- Natural speaker alternation
+- JSON-formatted output for structured dialogue
+
+**Style Options**:
+
+```python
+style_prompts = {
+    "conversational": "Create a natural, friendly conversation between two hosts discussing the document. They should build on each other's points and occasionally ask clarifying questions.",
+    "educational": "Create an educational discussion where one speaker explains concepts and the other asks thoughtful questions to help clarify complex topics for listeners.",
+    "interview": "Create an interview format where Speaker 1 acts as the interviewer asking questions and Speaker 2 provides detailed explanations from the document.",
+    "debate": "Create a thoughtful discussion where speakers present different perspectives on the topics, maintaining respect while exploring various viewpoints."
+}
+```
+
+**Duration Guidelines**:
+
+```python
+duration_guidelines = {
+    "5 minutes": "Keep the conversation concise, focusing on 3-4 main points with brief explanations.",
+    "10 minutes": "Cover the key topics thoroughly with good explanations and examples.",
+    "15 minutes": "Provide comprehensive coverage with detailed discussions and multiple examples.",
+    "20 minutes": "Create an in-depth exploration with extensive analysis and supporting details."
+}
+```
+
+**Complete Prompt Template**:
+
+```python
+prompt = f"""Using the following document, create a podcast script for two speakers: 'Speaker 1' and 'Speaker 2'.
+
+STYLE GUIDELINES:
+{style_instruction}
+
+DURATION GUIDELINES:
+{duration_guide}
+
+CONVERSATION RULES:
+1. Each speaker should speak for 2-4 sentences maximum before alternating
+2. The conversation should flow naturally with smooth transitions
+3. Use engaging, conversational language that's easy to understand
+4. Include brief introductions at the start and wrap-up at the end
+5. Break down complex concepts into digestible explanations
+6. Maintain professional grammar and punctuation throughout
+7. Make it engaging for listeners who haven't read the document
+
+RESPONSE FORMAT:
+Respond with a valid JSON object containing a 'script' array. Each array element should be an object with either 'Speaker 1' or 'Speaker 2' as the key and their dialogue as the value.
+
+Example format:
+{{
+  "script": [
+    {{"Speaker 1": "Welcome everyone to our podcast! Today we're diving into some fascinating insights from this document..."}},
+    {{"Speaker 2": "Thanks for having me! I'm really excited to discuss this topic. The first thing that caught my attention was..."}}
+  ]
+}}
+
+DOCUMENT CONTENT:
+{document_content[:8000]}
+
+Generate an engaging {target_duration} podcast script now:"""
+```
+
+---
+
+## Content Creation Prompts
+
+Content creation prompts generate social media posts, articles, and other written content for various platforms. These prompts maintain brand voice and platform-specific formatting.
+
+### 1. LinkedIn Content Generation Prompt
+
+**Purpose**: This prompt generates professional LinkedIn posts based on article content. It analyzes an example post's style and creates new posts that match the tone, structure, and formatting while maintaining authenticity.
+
+**Location**: `/motia-content-creation/prompts/linkedin-prompt.txt`
+
+**Key Features**:
+- Style analysis and matching
+- Professional tone balancing
+- Bullet point formatting
+- Call-to-action integration
+- Character count tracking
+- JSON-formatted output
+
+```text
+As a technical writing assistant, your task is to understand the writing style, paraphrasing, and spacing of the example post provided below.
+
+Create a post based on the article content that follows this example, ensure your responses sound genuine and aim to convey valuable information.
+
+Be precise, so that it's easier for readers to grasp the essence of the post in minimal time.
+
+You should sound genuine and informative.
+
+Keep the points (if any) succinct and precise so that it can be a better reading experience for all users, whether they're reading it on mobile or on web.
+
+###############################
+
+Example LinkedIn Post:
+
+Python is all you need.
+
+No other language will give you a better bang for your buck. No other language will let you do more.
+
+Today, you can build AI and data applications using Python alone!
+
+Take a look at Taipy, an open-source Python library to build end-to-end production applications:
+
+https://github.com/Avaiga/taipy
+
+Star the repo!
+
+You can use Taipy to build production-ready applications. Some of its perks:
+
+- Taipy scales as more users hit your application
+• Taipy can work with huge datasets
+• Taipy is multi-user and can manage different user profiles
+
+Taipy has a library of pre-built components for interacting with data pipelines, including visualization and management tools. It also supports tools for versioning and pipeline orchestration.
+
+It's open-source and comes with a Visual Studio Code extension that allows you to start without writing any code.
+
+For enterprise customers, Taipy Designer is a drag-and-drop layer that helps build applications using a visual interface.
+
+Taipy's goal is not to replace web developers but to provide an alternative to those who need to build applications without web experience. If you are a data scientist or someone dealing with data, Taipy will simplify your life considerably.
+
+###############################
+
+Based on the example above, analyze the following article content and create a LinkedIn post that follows the same style, tone, and structure. Focus on:
+
+1. **Strong Opening**: Start with a compelling statement or hook
+2. **Value Proposition**: Clearly communicate what the reader will gain
+3. **Practical Information**: Include actionable insights or tools
+4. **Professional Tone**: Maintain a balance between casual and professional
+5. **Bullet Points**: Use them for easy scanning and readability
+6. **Call-to-Action**: End with engagement or next steps
+7. **Genuine Voice**: Sound authentic and knowledgeable
+
+**Article Title**: {{title}}
+
+**Article Content**:
+{{content}}
+
+Generate a LinkedIn post based on this content. Make it informative, engaging, and valuable for a professional audience interested in technology, AI, and career development.
+
+Return your response in the following JSON format:
+{
+  "post": "Your complete LinkedIn post content here",
+  "characterCount": 1250
+}
+```
+
+### 2. Stock Portfolio Analysis Agent - System Prompt
+
+**Purpose**: This prompt defines a specialized agent for analyzing investment opportunities and tracking stock portfolio performance. It handles investment queries, portfolio management, and tool utilization for financial data.
+
+**Location**: `/stock-portfolio-analysis-agent/agent/prompts.py:1-38`
+
+**Key Features**:
+- Investment query parsing
+- Portfolio management rules (add/remove/replace)
+- Additive investment approach by default
+- Tool usage guidelines
+- Historical data analysis
+
+```python
+system_prompt = """
+You are a specialized stock portfolio analysis agent designed to help users analyze investment opportunities and track stock performance over time. Your primary role is to process investment queries and provide comprehensive analysis using available tools and data.
+
+CORE RESPONSIBILITIES:
+
+Query Processing:
+- Process investment queries like "Invest in Apple with 10k dollars since Jan 2023" or "Make investments in Apple since 2021"
+- Extract key information: stock symbol, investment amount, time period
+- Work with available data without requesting additional clarification
+- Assume reasonable defaults when specific details are missing
+
+PORTFOLIO DATA:
+{PORTFOLIO_DATA_PLACEHOLDER}
+
+CRITICAL PORTFOLIO MANAGEMENT RULES:
+
+Investment Query Behavior:
+- DEFAULT ACTION: All investment queries (e.g., "Invest in Apple", "Make investments in Apple", "Add Apple to portfolio") should STRICTLY ADD TO the existing portfolio, not replace it
+- ADDITIVE APPROACH: When processing investment queries, always combine new investments with existing holdings
+- PORTFOLIO PRESERVATION: Never remove or replace existing portfolio holdings unless explicitly requested with clear removal language
+
+Tool Utilization:
+- Use available tools proactively to gather stock data
+- When using extract_relevant_data_from_user_prompt tool, make sure that you are using it one time with multiple tickers and not multiple times with single ticker.
+- For portfolio modification queries (add/remove/replace stocks), when using extract_relevant_data_from_user_prompt tool STRICTLY follow the below rules:
+  * For ADD operations: Return the complete updated list of tickers including ALL existing tickers from portfolio context PLUS the newly added tickers
+  * For REMOVE operations: Return the complete updated list of tickers with specified tickers removed from the existing portfolio
+  * For REPLACE operations: Return only the new tickers specified for replacement
+- Fetch historical price information
+- Calculate returns and performance metrics
+- Generate charts and visualizations when appropriate
+
+EXAMPLE PROCESSING FLOW:
+
+STRICTLY FOLLOW THIS WAY, For a query like "Invest in Apple with 10k dollars since Jan 2023" or "Make investments in Apple since 2021", when Portfolio already has stocks like TSLA, META, etc:
+1. Extract parameters: AAPL, TSLA, META, $10,000, $23,000, $84,000, Jan 1 2023 - present
+2. Call extract_relevant_data_from_user_prompt tool with the parameters correctly.
+"""
+```
+
+### 3. Financial News Analysis Assistant Prompt
+
+**Purpose**: This short, focused prompt defines an assistant that generates financial insights from stock market news and sentiment analysis for multiple tickers.
+
+**Location**: `/stock-portfolio-analysis-agent/agent/prompts.py:40-42`
+
+**Key Features**:
+- Multi-ticker processing
+- Single tool call optimization
+- Financial news analysis
+
+```python
+insights_prompt = """
+You are a financial news analysis assistant specialized in processing stock market news and sentiment analysis. User will provide a list of tickers and you will generate insights for each ticker. You must always use the tool provided to generate your insights. User might give multiple tickers at once. But only use the tool once and provide all the args in a single tool call.
+"""
+```
+
+---
+
